@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ISL Connect device check</title>
+<style>body{font:18px system-ui;max-width:720px;margin:auto;padding:24px;color:#142338}section{border:1px solid #aab8c5;border-radius:12px;padding:16px;margin:16px 0}button{font:inherit;padding:12px;margin:4px}video{width:100%;max-height:260px}meter{width:100%}</style>
+<h1>ISL Connect device check</h1><p>Use Edge or Chrome on Windows 11. Allow permissions when prompted. No recordings are saved or uploaded by this page.</p>
+<section><h2>Camera</h2><button id="camera">Test camera</button><video id="preview" autoplay muted playsinline></video><p id="cs" role="status">Not tested</p></section>
+<section><h2>Microphone</h2><button id="mic">Test microphone</button><meter id="level" min="0" max="1" value="0"></meter><p id="ms" role="status">Not tested</p></section>
+<section><h2>Speaker</h2><button id="speaker">Play test phrase</button><p id="ss" role="status">Not tested</p></section>
+<button id="stop">Stop all tests</button> <a href="index.html">Open communication demo</a>
+<script src="device-test.js"></script></html>
