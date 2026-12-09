@@ -235,3 +235,5 @@ local_data/
 
 .venv-security/
 models/*.task
+
+qa_samples.json
