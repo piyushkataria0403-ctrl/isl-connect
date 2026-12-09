@@ -1,3 +1,4 @@
+from model_integrity import verified_model
 """Experimental shape recognition using existing local samples."""
 import argparse
 import json
@@ -22,7 +23,7 @@ def main():
     import mediapipe as mp
     from mediapipe.tasks.python import vision, BaseOptions
     options = vision.HandLandmarkerOptions(
-        base_options=BaseOptions(model_asset_path=str(args.model)),
+        base_options=BaseOptions(model_asset_buffer=verified_model(args.model, "hand")),
         running_mode=vision.RunningMode.VIDEO, num_hands=2,
         min_hand_detection_confidence=0.6, min_tracking_confidence=0.6)
     history = {s: deque(maxlen=7) for s in ("Left", "Right")}
