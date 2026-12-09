@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ISL Connect</title>
+<style>body{font:18px system-ui;background:#f1f5f9;color:#142338;margin:0}main{max-width:900px;margin:auto;padding:24px}section{background:white;border-radius:16px;padding:24px;margin:16px 0}textarea{box-sizing:border-box;width:100%;min-height:130px;font:inherit;padding:12px}button,select{font:inherit;padding:14px;margin:6px;border:1px solid #456;border-radius:8px}button{background:#153e60;color:white}button:focus-visible{outline:4px solid orange}video{width:100%;max-height:300px}#output{font-size:2rem;overflow-wrap:anywhere;white-space:pre-wrap}</style>
+<main><h1>ISL Connect</h1><p>Experimental communication aid • Not an ISL translator</p>
+<section><h2>Type or speak a message</h2><label for="message">Message</label><textarea id="message"></textarea><label for="language">Speech language</label><select id="language"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option></select><div><button id="show">Show message</button><button id="speak">Read aloud</button><button id="listen">Transcribe speech</button><button id="stop">Stop speech</button></div><p id="status" role="status"></p><div id="output" aria-live="polite"></div></section>
+<section><h2>Camera preview</h2><p>Local preview only. Sign recognition is not implemented here.</p><button id="camera">Start camera</button><button id="off">Stop camera</button><video id="video" autoplay muted playsinline></video></section>
+<section><h2>Sign language translation</h2><p>Pending validated ISL models and licensed sign recordings. Use typed messages as an alternative for now.</p></section></main>
+<script src="app.js"></script></html>
