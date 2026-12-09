@@ -9,6 +9,7 @@ def main():
     p.add_argument("mode", choices=["collect", "recognize"])
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--label")
+    p.add_argument("--model", type=Path, default=Path("models/hand_landmarker.task"))
     args = p.parse_args()
     if args.mode == "collect" and not (args.label or "").strip():
         p.error("collect requires --label")
@@ -19,22 +20,32 @@ def main():
         p.error("Collect at least two distinct labels first")
     import cv2
     import mediapipe as mp
+    import time
+    from mediapipe.tasks.python import BaseOptions, vision
+    from tasks_hand_preview import CONNECTIONS
     camera = cv2.VideoCapture(0)
     try:
         if not camera.isOpened():
             raise RuntimeError("Camera unavailable")
-        with mp.solutions.hands.Hands(max_num_hands=2, min_detection_confidence=0.7) as hands:
+        options = vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(args.model)), running_mode=vision.RunningMode.VIDEO, num_hands=2)
+        previous = -1
+        with vision.HandLandmarker.create_from_options(options) as hands:
             while True:
                 ok, frame = camera.read()
                 if not ok:
                     break
-                result = hands.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-                detected = result.multi_hand_landmarks or []
+                stamp = max(previous+1, time.monotonic_ns()//1000000)
+                previous = stamp
+                result = hands.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), stamp)
+                detected = result.hand_landmarks
                 points = None
                 for hand in detected:
-                    mp.solutions.drawing_utils.draw_landmarks(frame, hand, mp.solutions.hands.HAND_CONNECTIONS)
+                    h,w = frame.shape[:2]
+                    pts = [(int(v.x*w),int(v.y*h)) for v in hand]
+                    for a,b in CONNECTIONS:
+                        cv2.line(frame,pts[a],pts[b],(0,200,0),2)
                 if len(detected) == 1:
-                    points = [[v.x,v.y,v.z] for v in detected[0].landmark]
+                    points = [[v.x,v.y,v.z] for v in detected[0]]
                 message = "Show exactly one hand"
                 if points:
                     message = ("Space: capture " + args.label + " | " + str(len(samples))) if args.mode == "collect" else (predict(points,samples) or "Unknown")
