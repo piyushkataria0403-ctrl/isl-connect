@@ -43,3 +43,7 @@ See [ROADMAP.md](ROADMAP.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 MIT.
+
+## Browser communication demo
+
+A responsive text/speech interface and local camera preview are available in [web/](web/README.md). It is not a sign translator. See the [ISL validation plan](docs/isl-validation.md) for remaining research and evaluation.
