@@ -1,3 +1,4 @@
+from model_integrity import verified_model
 """Local holistic landmark preview, not ISL translation."""
 import argparse
 from pathlib import Path
@@ -14,7 +15,7 @@ def main():
     import cv2
     import mediapipe as mp
     from mediapipe.tasks.python import BaseOptions, vision
-    options = vision.HolisticLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(args.model)), running_mode=vision.RunningMode.VIDEO)
+    options = vision.HolisticLandmarkerOptions(base_options=BaseOptions(model_asset_buffer=verified_model(args.model, "holistic")), running_mode=vision.RunningMode.VIDEO)
     cam = cv2.VideoCapture(0)
     previous = -1
     show_face = True
