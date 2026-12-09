@@ -21,8 +21,13 @@ def main():
         p.error("Collect at least two motion classes")
     def vector(seq):
         a = np.asarray(seq, dtype=float)
-        # Preserve movement relative to the shoulders and initial wrist position.
-        return (a - a[0]).reshape(-1)
+        # Compare motion range, travel and net direction rather than frame alignment.
+        delta = np.diff(a, axis=0)
+        span = np.ptp(a, axis=0)
+        travel = np.sum(np.abs(delta), axis=0)
+        net = a[-1] - a[0]
+        return np.array([span[0], span[1], travel[0]*0.5,
+                         travel[1]*0.5, abs(net[0]), net[1]])
     bank = [(s["label"], vector(s["sequence"])) for s in samples]
     cam = cv2.VideoCapture(0)
     frames = deque(maxlen=20)
@@ -74,7 +79,7 @@ def main():
                             d=float(np.sqrt(np.mean((q-v)**2)))
                             scores[label]=min(scores.get(label,float("inf")),d)
                         ranked=sorted(scores.items(),key=lambda x:x[1])
-                        message=ranked[0][0] if ranked[0][1]<0.25 and ranked[1][1]-ranked[0][1]>0.06 else "Unknown"
+                        message=ranked[0][0] if ranked[0][1]<0.35 and ranked[1][1]-ranked[0][1]>0.035 else "Unknown"
                 cv2.putText(frame,message,(10,30),cv2.FONT_HERSHEY_SIMPLEX,0.6,(0,255,0),2)
                 cv2.imshow("ISL Connect motion lab - Q to quit",frame)
                 key=cv2.waitKey(1)&255
