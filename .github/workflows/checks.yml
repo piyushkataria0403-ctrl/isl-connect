@@ -21,6 +21,12 @@ jobs:
         run: python tools/check_secrets.py
       - name: Scan repository history for common credential patterns
         run: python tools/check_history.py
+      - name: Compare official model downloads with local fingerprints
+        run: |
+          mkdir -p models
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 120 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o models/hand_landmarker.task
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 120 https://storage.googleapis.com/mediapipe-models/holistic_landmarker/holistic_landmarker/float16/1/holistic_landmarker.task -o models/holistic_landmarker.task
+          printf '%s\n' 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1  models/hand_landmarker.task' 'e2dab61191e2dcd0a15f943d8e3ed1dce13c82dfa597b9dd39f562975a50c3f8  models/holistic_landmarker.task' | sha256sum --check
       - name: Install development tools
         run: python -m pip install pytest ruff bandit pip-audit
       - name: Install runtime dependencies
