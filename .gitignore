@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ISL Connect private local data
+local_samples.json
+motion_samples.json
+*.tmp
+.env.*
+!.env.example
+*.pem
+*.key
+recordings/
+local_data/
