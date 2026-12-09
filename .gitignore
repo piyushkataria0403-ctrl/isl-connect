@@ -232,3 +232,6 @@ motion_samples.json
 *.key
 recordings/
 local_data/
+
+.venv-security/
+models/*.task
