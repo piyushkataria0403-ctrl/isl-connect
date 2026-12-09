@@ -12,15 +12,21 @@ el("speak").onclick = () => {
 };
 el("listen").onclick = () => {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) return status("Speech recognition unavailable in this browser.");
+  if (!Recognition) return status("Speech recognition unavailable. Try Chrome, or type your message instead.");
   if (recognition) return;
   if (!confirm("Your browser may send audio to an external speech service. Continue?")) return;
   recognition = new Recognition();
   recognition.lang = el("language").value;
-  recognition.onresult = event => { el("message").value = event.results[0][0].transcript; el("show").click(); };
-  recognition.onerror = event => status("Speech recognition: " + event.error);
-  recognition.onend = () => { recognition = null; };
-  try { recognition.start(); status("Listening…"); } catch (error) { recognition = null; status(error.message); }
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  el("listen").disabled = true;
+  recognition.onresult = event => { el("message").value = event.results[0][0].transcript; el("show").click(); status("Transcription received. Review it before sharing."); };
+  recognition.onerror = event => {
+    const errors = {"not-allowed":"Allow microphone access in browser settings.", "audio-capture":"No microphone available.", "network":"Speech service unavailable. Check your internet connection.", "no-speech":"No speech detected. Try again.", "aborted":"Listening stopped.", "service-not-allowed":"Speech service blocked. Try Chrome or typed messages."};
+    status(errors[event.error] || ("Speech recognition: " + event.error));
+  };
+  recognition.onend = () => { recognition = null; el("listen").disabled = false; if (el("status").textContent === "Listening…") status("Listening ended. Try again if needed."); };
+  try { recognition.start(); status("Listening…"); } catch (error) { recognition = null; el("listen").disabled = false; status(error.message); }
 };
 el("stop").onclick = () => { if (recognition) recognition.abort(); if ("speechSynthesis" in window) speechSynthesis.cancel(); };
 el("off").onclick = () => { cameraRequest++; if (stream) stream.getTracks().forEach(track => track.stop()); stream = null; el("video").srcObject = null; };
