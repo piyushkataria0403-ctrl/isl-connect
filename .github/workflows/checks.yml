@@ -18,6 +18,15 @@ jobs:
           python-version: '3.12'
       - name: Install development tools
         run: python -m pip install pytest ruff bandit pip-audit
+      - name: Install runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y portaudio19-dev libgl1 libglib2.0-0
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip check
+      - name: Runtime import smoke test
+        run: python -c "import cv2, numpy, pyaudio, speech_recognition; from mediapipe.tasks.python import vision; assert vision.HandLandmarker and vision.HolisticLandmarker"
       - name: Syntax checks
         run: python -m compileall -q .
       - name: Tests
