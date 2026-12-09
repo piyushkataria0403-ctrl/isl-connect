@@ -21,10 +21,15 @@ jobs:
       - name: Install runtime dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y portaudio19-dev libgl1 libglib2.0-0
+          sudo apt-get install -y portaudio19-dev libgl1 libglib2.0-0 pulseaudio
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
           python -m pip check
+      - name: Start headless audio server
+        run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl info
+          pactl load-module module-null-sink sink_name=ci_audio
       - name: Runtime import smoke test
         run: python -c "import cv2, numpy, pyaudio, speech_recognition; from mediapipe.tasks.python import vision; assert vision.HandLandmarker and vision.HolisticLandmarker"
       - name: Syntax checks
