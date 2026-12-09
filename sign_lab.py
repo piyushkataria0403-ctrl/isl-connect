@@ -1,3 +1,4 @@
+from model_integrity import verified_model
 """Local experimental one-hand capture and recognition. Not validated ISL."""
 import argparse
 import json
@@ -27,7 +28,7 @@ def main():
     try:
         if not camera.isOpened():
             raise RuntimeError("Camera unavailable")
-        options = vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(args.model)), running_mode=vision.RunningMode.VIDEO, num_hands=2)
+        options = vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_buffer=verified_model(args.model, "hand")), running_mode=vision.RunningMode.VIDEO, num_hands=2)
         previous = -1
         with vision.HandLandmarker.create_from_options(options) as hands:
             while True:
