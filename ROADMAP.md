@@ -10,3 +10,11 @@
 - [ ] Build accessible tablet interface and evaluate usability
 
 No translation accuracy or deployment claims are made at this stage.
+
+## Browser prototype
+
+- [x] Implement responsive text display, speech playback and browser transcription controls
+- [x] Implement local camera preview
+- [x] Document ISL model validation plan
+- [ ] Verify browser functionality on physical devices
+- [ ] Train and validate actual ISL translation models
