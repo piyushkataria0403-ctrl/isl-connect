@@ -8,11 +8,11 @@ An early-stage open-source accessibility project exploring two-way communication
 - Microphone speech transcription using an online Google recognition service, with explicit opt-in.
 - Command-line interface and basic automated CLI tests.
 
-These are experimental building blocks, not an ISL translator. Hardware functionality has not yet been validated. No adoption or accuracy claims are made.
+These are experimental building blocks, not an ISL translator. The maintainer reported 31 passing manual recognition checks on Windows 11 with Python 3.12. These are functional checks, not measured recognition accuracy. No adoption or accuracy claims are made.
 
 ## Getting started
 
-Use Python 3.11 and a webcam or microphone. In a terminal from the repository directory:
+Use Python 3.12 and a webcam or microphone. In a terminal from the repository directory:
 
 ```sh
 python -m venv .venv
@@ -21,8 +21,18 @@ python -m venv .venv
 On Windows activate with `.venv\Scripts\activate`; on macOS/Linux use `source .venv/bin/activate`.
 
 ```sh
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
+```
+
+Create a `models` directory and obtain the version 1 float16 [hand model](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task) and [holistic model](https://storage.googleapis.com/mediapipe-models/holistic_landmarker/holistic_landmarker/float16/1/holistic_landmarker.task) from Google. Save them as `models/hand_landmarker.task` and `models/holistic_landmarker.task`. Model checksums have not yet been independently verified.
+
+```sh
 python main.py hands
+python main.py holistic
+# After collecting local samples:
+python main.py shapes
+python main.py motion recognize
 python main.py speech --language en-IN
 ```
 
