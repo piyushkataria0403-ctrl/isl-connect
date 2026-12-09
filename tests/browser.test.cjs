@@ -7,6 +7,7 @@ function setup(extra={}) {
   const document = {getElementById(id) {
     return nodes[id] ||= {value:"",textContent:"",disabled:false,click(){return this.onclick?.();}};
   }};
+  for (const id of ['message','output','status','language','video']) document.getElementById(id);
   const events = {};
   const window = {addEventListener(n,f){events[n]=f;},...extra.window};
   vm.runInNewContext(fs.readFileSync("web/app.js","utf8"), {document,window,navigator:extra.navigator||{},confirm:extra.confirm||(()=>false)});
