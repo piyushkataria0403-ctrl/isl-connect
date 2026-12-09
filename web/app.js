@@ -15,7 +15,7 @@ el("listen").onclick = () => {
   if (!Recognition) return status("Speech recognition unavailable. Try Chrome, or type your message instead.");
   if (recognition) return;
   if (!confirm("Your browser may send audio to an external speech service. Continue?")) return;
-  recognition = new Recognition();
+  try { recognition = new Recognition(); } catch (error) { return status("Speech recognition unavailable: " + error.message); }
   recognition.lang = el("language").value;
   recognition.continuous = false;
   recognition.interimResults = false;
@@ -28,15 +28,16 @@ el("listen").onclick = () => {
   recognition.onend = () => { recognition = null; el("listen").disabled = false; if (el("status").textContent === "Listening…") status("Listening ended. Try again if needed."); };
   try { recognition.start(); status("Listening…"); } catch (error) { recognition = null; el("listen").disabled = false; status(error.message); }
 };
-el("stop").onclick = () => { if (recognition) recognition.abort(); if ("speechSynthesis" in window) speechSynthesis.cancel(); };
+el("stop").onclick = () => { if (recognition) { try { recognition.abort(); } catch (_) { status("Listening already stopped."); } } if ("speechSynthesis" in window) speechSynthesis.cancel(); };
 el("off").onclick = () => { cameraRequest++; if (stream) stream.getTracks().forEach(track => track.stop()); stream = null; el("video").srcObject = null; };
 el("camera").onclick = async () => {
+  if (!navigator.mediaDevices?.getUserMedia) return status("Camera requires a supported browser and secure context.");
   el("off").click();
   const request = cameraRequest;
   try {
     const next = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
     if (request !== cameraRequest) { next.getTracks().forEach(track => track.stop()); return; }
     stream = next; el("video").srcObject = stream;
-  } catch (error) { status("Camera unavailable: " + error.message); }
+  } catch (error) { if (request === cameraRequest) status("Camera unavailable: " + error.message); }
 };
 window.addEventListener("pagehide", () => { el("off").click(); el("stop").click(); });
