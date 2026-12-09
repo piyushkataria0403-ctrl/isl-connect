@@ -9,10 +9,10 @@ User-reported results from the browser diagnostic page:
 | Camera preview | Working |
 | Microphone meter | Working |
 | Speaker playback | Working |
-| Speech transcription | Not tested |
+| Speech transcription | Working (user confirmed) |
 
 Browser version was not supplied. These results are not independent verification and do not establish ISL translation accuracy.
 
-## Next test
+## Reproduction instructions
 
 Open the communication demo in Chrome or Edge. Select English (India), click Transcribe speech, consent to external audio processing, and say a non-sensitive test phrase. Verify the displayed text. Repeat with Hindi if supported. Record browser and error message if unsuccessful.
