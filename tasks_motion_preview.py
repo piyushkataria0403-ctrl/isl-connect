@@ -1,3 +1,4 @@
+from model_integrity import verified_model
 """Experimental motion recognition using local landmark sequences, not ISL."""
 import argparse
 import json
@@ -41,7 +42,7 @@ def main():
     try:
         if not cam.isOpened():
             raise RuntimeError("Camera unavailable")
-        options = vision.HolisticLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(args.model)), running_mode=vision.RunningMode.VIDEO)
+        options = vision.HolisticLandmarkerOptions(base_options=BaseOptions(model_asset_buffer=verified_model(args.model, "holistic")), running_mode=vision.RunningMode.VIDEO)
         previous = -1
         with vision.HolisticLandmarker.create_from_options(options) as model:
             while True:
