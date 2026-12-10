@@ -1,0 +1,7 @@
+# UX and accessibility
+
+## Reusable
+Map primary tasks and recovery paths. Design idle, loading, success, empty, disabled, error and permission states. Use semantic controls, accessible names, visible keyboard focus, logical focus order and status announcements without excessive interruption. Target WCAG 2.2 AA: verify contrast (4.5:1 normal text, 3:1 large text and applicable non-text controls), keyboard access, zoom/reflow and reduced motion. Prefer 48 px touch targets as a project standard, not a claim about the WCAG minimum. Test real devices and representative users. Do not equate automated checks with compliance.
+
+## ISL Connect
+Both channels remain visible; start only one capture sensor at a time by default. Stop the previous sensor before activating another; preserve confirmed text. Handle permission denial, device absence, interruption, unclear speech, unknown signs and long text. Show real capture state and waveform only from actual input. Keep draft recognition separate from confirmed messages; allow correction, typing and optional read-aloud. Avoid automatic speech playback and feedback loops. End conversation releases sensors and clears session text with appropriate confirmation. Explain any remote speech processing before consent. Never claim continuous ISL translation from an isolated-sign model. Validate language choices and written-text accessibility with Deaf ISL users; do not assume literacy or universal preferences. For high-stakes communication provide a human assistance route.
