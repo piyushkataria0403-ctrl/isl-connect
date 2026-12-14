@@ -237,3 +237,25 @@ local_data/
 models/*.task
 
 qa_samples.json
+
+# Private speech and dataset experiments
+.venv-*/
+*.m4a
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.webm
+*.mp4
+*.npz
+*.safetensors
+*.pth
+*.pt
+*.onnx
+speech_test*
+dataset_report.json
+dataset_clean_report.json
+video_pilot_report.json
+video_full_report.json
+near_duplicate_candidates.csv
+duplicate_landmark_report.json
