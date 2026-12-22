@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from local_speech import Backend, LocalServer
 
 model = Mock()
-model.transcribe.return_value = ([SimpleNamespace(text="लगे लगे लगे लगे")], None)
+model.transcribe.return_value = ([SimpleNamespace(text="लगे लगे लगे लगे")], SimpleNamespace(language="en", language_probability=.95))
 backend = Backend({"hi": "hi", "en": "en"}, lambda _: model)
 with LocalServer(backend) as server, sync_playwright() as playwright:
     Thread(target=server.serve_forever, daemon=True).start()
@@ -39,8 +39,9 @@ with LocalServer(backend) as server, sync_playwright() as playwright:
         page.wait_for_timeout(1100)
         click("#mic")
 
-    for value, lang in [("hi-IN", "hi"), ("en-IN", "en"), ("hinglish", None)]:
-        page.select_option("#language", value)
+    assert page.locator("#language").count() == 0
+    for value, lang in [("hi", "hi"), ("en", None), ("ur", "hi")]:
+        model.transcribe.return_value[1].language = value
         record()
         page.wait_for_selector("#draft")
         assert "repetition" in page.inner_text("#status")
