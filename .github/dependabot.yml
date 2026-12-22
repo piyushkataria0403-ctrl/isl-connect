@@ -1,7 +1,10 @@
 version: 2
 updates:
   - package-ecosystem: "pip"
-    directory: "/"
+    directories:
+      - "/"
+      - "/environments/speech"
+      - "/environments/vision"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
@@ -9,3 +12,4 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+

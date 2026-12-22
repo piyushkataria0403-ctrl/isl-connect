@@ -61,3 +61,51 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y portaudio19-dev
           pip-audit -r requirements.txt
+  speech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065b
+        with:
+          python-version: '3.12'
+      - name: Install speech only
+        run: |
+          python -m venv "$RUNNER_TEMP/speech"
+          echo "$RUNNER_TEMP/speech/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/speech/bin/python" -m pip install -r environments/speech/requirements.txt
+      - name: Verify speech works without vision packages
+        run: |
+          python -m pip check
+          python -c "from importlib.util import find_spec; assert all(find_spec(p) is None for p in ('mediapipe','cv2','PIL','matplotlib')); from faster_whisper import WhisperModel"
+          python -B -m unittest test_local_speech test_speech_metrics test_speech_benchmark
+      - name: Audit speech dependencies
+        if: always()
+        run: |
+          pipx run pip-audit -r environments/speech/requirements.txt
+  vision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065b
+        with:
+          python-version: '3.12'
+      - name: Audit vision separately including transitive dependencies
+        run: pipx run pip-audit -r environments/vision/requirements.txt
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - run: node --check web/v5.js
+      - run: node --test tests/browser.test.cjs
