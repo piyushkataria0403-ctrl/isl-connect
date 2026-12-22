@@ -94,3 +94,13 @@ class BenchmarkTests(unittest.TestCase):
             result = bench.evaluate(SimpleNamespace(transcribe=transcribe), self.root, "hi")
         self.assertEqual(result["wer"], 0)
         self.assertAlmostEqual(result["real_time_factor"], 0.5)
+
+    @patch.dict("os.environ")
+    def test_hindi_json_vocabulary(self):
+        for name in ("model.bin", "config.json", "tokenizer.json"):
+            (self.root / name).touch()
+        with patch.dict("sys.modules", faster_whisper=SimpleNamespace(WhisperModel=dict)):
+            with self.assertRaises(ValueError):
+                bench.load_model(self.root)
+            (self.root / "vocabulary.json").touch()
+            self.assertTrue(bench.load_model(self.root)["local_files_only"])
