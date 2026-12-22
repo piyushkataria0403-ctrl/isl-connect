@@ -47,8 +47,20 @@ class SpeechTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.backend.recognize("en",bad)
         with self.assertRaises(ValueError):
-            self.backend.recognize("auto",self.audio)
+            self.backend.recognize("invalid",self.audio)
         self.load.assert_not_called()
+
+    def test_auto_switch(self):
+        def output(text, lang):
+            return [SimpleNamespace(text=text)], SimpleNamespace(language=lang, language_probability=.92)
+
+        self.model.transcribe.side_effect = [
+            output("hello","en"), output("unused","hi"), output("मुझे help चाहिए","hi"),
+            output("unused","ur"), output("नमस्ते","hi"), output("yes","en")]
+        results = [self.backend.recognize("auto", self.audio) for _ in range(4)]
+        self.assertEqual([r["draft"] for r in results], ["hello","मुझे help चाहिए","नमस्ते","yes"])
+        self.assertIn("uncertain", results[2]["warnings"])
+        self.assertEqual(self.load.call_count, 2)
 
     def test_empty_segments(self):
         self.model.transcribe.return_value = (iter([]), None)
