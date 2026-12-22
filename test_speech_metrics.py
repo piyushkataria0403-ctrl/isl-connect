@@ -26,7 +26,6 @@ class SpeechMetricsTests(unittest.TestCase):
     def test_script_difference(self):
         self.assertEqual(score("नमस्ते", "namaste")["wer"], 1)
 
-
     def test_contractions(self):
         for text in ("don't", "don’t", "dont"):
             self.assertEqual(score("dont", text)["wer"], 0)
@@ -40,6 +39,28 @@ class SpeechMetricsTests(unittest.TestCase):
 
     def test_mixed_language(self):
         self.assertEqual(score("मुझे help चाहिए।", "मुझे HELP चाहिए")["wer"], 0)
+
+    def test_unsupported_letters_on_either_side(self):
+        for text in ("你好世界", "こんにちは", "ภาษาไทย", "hello世界", "abc 𠀀"):
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(ValueError, "Unsupported script"):
+                    score(text, "hello")
+                with self.assertRaisesRegex(ValueError, "Unsupported script"):
+                    score("hello", text)
+
+    def test_single_word_and_mixed_scripts(self):
+        for text in ("yes", "हाँ", "नमस्ते", "call १२३", "please रुकिए"):
+            with self.subTest(text=text):
+                self.assertEqual(score(text, text)["wer"], 0)
+
+    def test_error_does_not_echo_transcript(self):
+        with self.assertRaises(ValueError) as caught:
+            score("private こんにちは", "")
+        self.assertNotIn("private", str(caught.exception))
+
+    def test_normalization_expansion_limit(self):
+        with self.assertRaisesRegex(ValueError, "character limit"):
+            tokens("ß" * (MAX_CHARACTERS // 2 + 1))
 
     def test_punctuation_only(self):
         with self.assertRaises(ValueError):
