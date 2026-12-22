@@ -7,7 +7,10 @@ for sensitive runs. The runner requests local files only and sets
 HF_HUB_OFFLINE before importing Faster-Whisper. This is not an OS sandbox.
 
 Use trusted, already downloaded multilingual Systran Base and Small directories
-containing model.bin, config.json, vocabulary.txt and tokenizer.json.
+or the Collabora faster-whisper-small-hindi directory for Hindi.
+Keep model.bin, config.json, tokenizer.json and the supplied vocabulary
+(vocabulary.txt or vocabulary.json) together. Preserve preprocessor_config.json
+when provided. Use the same Hindi clips and --language hi for all three models.
 Each evaluation folder should contain 1 to 100 matching pairs such as
 001.wav and 001.txt. Use mono 16 kHz signed 16-bit PCM WAV up to 30 seconds
 and a manually verified UTF-8 reference in the expected script. M4A files
