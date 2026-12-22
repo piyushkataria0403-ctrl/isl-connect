@@ -1,10 +1,10 @@
 # ISL Connect V5 local pilot
 
-Extract ISL-V5-Local.zip to Downloads\ISL-V5-Local. Keep the web folder beside local_speech.py.
+Extract ISL-V5-Auto.zip to Downloads\ISL-V5-Auto. Keep the web folder beside local_speech.py.
 Use the existing speech environment. In PowerShell run
 
     $python = "$HOME\Downloads\isl-connect-main (3)\isl-connect-main\.venv-speech\Scripts\python.exe"
-    & $python -I -B "$HOME\Downloads\ISL-V5-Local\local_speech.py"
+    & $python -I -B "$HOME\Downloads\ISL-V5-Auto\local_speech.py"
 
 Open the printed http://127.0.0.1 address in Chrome or Edge. Do not double-click the HTML.
 The port changes on restart. Stop the server with Ctrl+C. The old test page remains at /check.
@@ -15,12 +15,18 @@ Use a trusted laptop and existing trusted model files. This is a local prototype
 not a network service. Other local software is trusted. For a fully offline test
 disconnect the internet and disable extensions with page access.
 
-Hindi uses Collabora, English uses cached Small and Hinglish uses Collabora
-with automatic language detection. Switching models can take longer.
+V5 uses automatic language detection on every turn. Whisper Small detects
+the dominant language. English uses Small. Hindi and Urdu detections route
+to Collabora Hindi because the pilot sometimes labelled Hindi as Urdu.
+This assumes Hindi or English speakers and is unsuitable for Urdu transcription.
+Other languages stay with Small and trigger review. Confidence below 0.65
+also triggers review. This is a provisional threshold. Mixed speech may use
+either model. Detection does not classify each word. Both models can remain
+in RAM until shutdown. The diagnostic page at /check retains manual controls.
 Read aloud requires an installed local en-IN or hi-IN voice. Hinglish uses hi-IN.
 
 Record a short turn and stop. Automatic stop is scheduled at 20 seconds.
-The mic releases before inference. Camera, typing and language switching
+The mic releases before inference. Camera and typing
 wait for the current turn so they cannot overwrite a draft. Cancel ignores
 late results but an already submitted inference may finish. Retry audio stays
 in tab memory after a request failure until retry, discard, tab hiding or reset.
