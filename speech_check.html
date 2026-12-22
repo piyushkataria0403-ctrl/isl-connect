@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISL Connect | Local speech</title>
+<style>
+body{margin:8vh auto;max-width:640px;background:#f5f7fc;color:#182340;font:18px/1.5 system-ui;padding:16px}
+main{background:white;border:1px solid #d7deef;padding:6%;border-radius:20px}
+h1{font-size:1.7em;margin:4px 0}small{color:#394ea7;font-weight:700}
+button,select,textarea{font:inherit;border:1px solid #b9c4dc;padding:10px;border-radius:10px}
+button{background:#2946b5;color:white;cursor:pointer}button:disabled{opacity:.6}
+#clear{background:white;color:#263873}textarea{width:100%;box-sizing:border-box;margin:8px 0}
+#status{min-height:3em;color:#534203}
+</style>
+<main><small>ISL CONNECT · LOCAL TEST</small>
+<h1>Check a spoken message</h1>
+<p>Record up to 20 seconds. Audio goes to this computer for transcription after you stop.</p>
+<select id="mode" aria-label="Speech language">
+<option value="hi">Hindi</option><option value="en">English</option>
+<option value="hinglish">Hinglish</option></select>
+<button id="record">Start recording</button>
+<p id="status" role="status">Use a short, non-sensitive sentence.</p>
+<label for="draft">Editable draft</label>
+<textarea id="draft" rows="4" maxlength="4000" dir="auto" autocomplete="off" spellcheck="false"></textarea>
+<button id="clear">Clear draft</button>
+<p>No messages are posted. Close this tab and press Ctrl+C in PowerShell to end the test.</p>
+</main><script src="/check.js"></script></html>
