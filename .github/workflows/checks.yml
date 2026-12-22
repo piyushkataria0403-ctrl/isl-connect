@@ -5,6 +5,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Keep push and PR checks independent. Never cancel main or manual audits.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ ((github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/'))) && 'latest') || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/')) }}
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -30,6 +34,7 @@ jobs:
       - name: Install development tools
         run: python -m pip install pytest ruff bandit pip-audit
       - name: Install runtime dependencies
+        id: runtime
         run: |
           sudo apt-get update
           sudo apt-get install -y portaudio19-dev libgl1 libglib2.0-0 pulseaudio libegl1 libgles2
@@ -58,6 +63,9 @@ jobs:
       - name: Dependency audit
         if: always()
         run: |
-          sudo apt-get update
-          sudo apt-get install -y portaudio19-dev
+          # Preserve the audit fallback if the earlier install failed or was skipped.
+          if [ "${{ steps.runtime.outcome }}" != success ]; then
+            sudo apt-get update
+            sudo apt-get install -y portaudio19-dev
+          fi
           pip-audit -r requirements.txt
