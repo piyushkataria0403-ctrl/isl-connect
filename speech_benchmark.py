@@ -19,9 +19,11 @@ MAX_CLIPS = 100
 
 def load_model(folder):
     # Missing tokenizer files can trigger a remote fallback in some versions.
-    for name in ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt"):
+    for name in ("config.json", "model.bin", "tokenizer.json"):
         if not (folder / name).is_file():
             raise ValueError("Incomplete local model")
+    if not any((folder / name).is_file() for name in ("vocabulary.txt", "vocabulary.json")):
+        raise ValueError("Missing local vocabulary")
     os.environ["HF_HUB_OFFLINE"] = "1"
     from faster_whisper import WhisperModel
 
