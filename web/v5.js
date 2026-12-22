@@ -4,7 +4,7 @@ const status=s=>{el("status").textContent=s;};
 let draftLanguage="en-IN",generation=0,stream=null,context=null,frame=0,mode="idle",draftSource="Typed",last=null;
 const bars=Array.from({length:17},()=>{const b=document.createElement("i");el("wave").append(b);return b;});
 const draftLimit = el("draft").maxLength;
-const routes = {"hi-IN":"hi", "en-IN":"en", hinglish:"hinglish"};
+
 let recorder, timer, request, retryAudio;
 function paint() {
   const busy = mode === "processing" || mode.startsWith("mic");
@@ -20,7 +20,7 @@ function paint() {
     processing:"Cancel transcription"})[mode] || "Start microphone";
   el("mic").className = busy ? "stop" : "";
   el("retry").hidden = el("drop").hidden = !retryAudio;
-  for (const name of ["language","camera","type"]) el(name).disabled = busy || !!retryAudio;
+  for (const name of ["camera","type"]) el(name).disabled = busy || !!retryAudio;
   el("read").disabled = busy || !!retryAudio || !last;
   el("mic").disabled = !!retryAudio;
 }
@@ -51,16 +51,16 @@ function stop() {
 function processing() {
   mode = "processing";
   paint();
-  status("Transcribing on this computer. First use may take longer.");
+  status("Detecting language and transcribing locally…");
 }
-async function submit(pcm, language, token) {
+async function submit(pcm, token) {
   retryAudio = null;
   processing();
   const controller = new AbortController();
   request = controller;
   const timeout = setTimeout(()=>controller.abort(), 90000);
   try {
-    const response = await fetch("/speech/" + routes[language], {
+    const response = await fetch("/speech/auto", {
       method:"POST", headers:{"Content-Type":"application/octet-stream"},
       body:pcm, signal:controller.signal, redirect:"error", mode:"same-origin"
     });
@@ -71,22 +71,22 @@ async function submit(pcm, language, token) {
         !Array.isArray(result.warnings)) throw Error();
     stop();
     if (!result.draft.trim()) return status("No speech detected. Try again or type.");
-    draft(result.draft, "Speech", language);
+    draft(result.draft, "Speech");
     const warnings = {repetition:"Possible repetition. Check the wording.",
-      check_script:"Check the language and script."};
+      uncertain:"Language uncertain. Check the wording.", check_script:"Check the language and script."};
     status(result.warnings.map(w=>warnings[w]).filter(Boolean).join(" ") ||
       "Review your draft before confirming.");
   } catch {
     if (token !== generation) return;
     request = null;
     mode = "idle";
-    retryAudio = {pcm, language};
+    retryAudio = {pcm};
     paint();
     status("Transcription failed. Retry this clip or discard it to record again.");
   } finally { clearTimeout(timeout); }
 }
 el("retry").onclick = () => {
-  if (retryAudio) submit(retryAudio.pcm, retryAudio.language, generation);
+  if (retryAudio) submit(retryAudio.pcm, generation);
 };
 el("drop").onclick = () => { stop(); status("Audio discarded."); };
 function finishCapture() {
@@ -96,7 +96,7 @@ function finishCapture() {
   release();
   timer = setTimeout(()=>{stop(); status("Recording interrupted. Please retry.");}, 10000);
 }
-async function decode(chunks, language, token) {
+async function decode(chunks, token) {
   if (token !== generation) return;
   if (mode === "mic") finishCapture();
   try {
@@ -108,7 +108,7 @@ async function decode(chunks, language, token) {
     if (!audio.length || audio.length > 480000) throw Error();
     const pcm = Int16Array.from(audio.getChannelData(0),
       x => Math.round(32767 * Math.max(-1, Math.min(1, x))));
-    await submit(pcm, language, token);
+    await submit(pcm, token);
   } catch {
     if (token === generation) {stop(); status("Could not read audio. Try a shorter recording.");}
   }
@@ -116,7 +116,7 @@ async function decode(chunks, language, token) {
 async function acquire(kind){stop();const token=generation;mode=kind+"-pending";paint();try{const next=await navigator.mediaDevices.getUserMedia(kind==="camera"?{video:{width:{ideal:1280},height:{ideal:720}},audio:false}:{audio:true,video:false});if(token!==generation){next.getTracks().forEach(t=>t.stop());return null;}stream=next;for(const t of next.getTracks())t.addEventListener("ended",()=>{if(token===generation){if(mode==="mic")return finishCapture();stop();status("Device disconnected. Try again or type a message.");}});return token;}catch{if(token===generation){stop();status("Device unavailable or permission denied. Try again or type a message.");}return null;}}
 el("camera").onclick=async()=>{if(mode==="camera-pending"){stop();return;}const token=await acquire("camera");if(token===null||token!==generation)return;el("video").srcObject=stream;mode="camera";paint();status("Local camera preview. ISL recognition is not available yet.");};
 el("cameraStop").onclick=()=>{stop();status("Camera stopped.");el("camera").focus();};
-function draft(value,source,language=el("language").value){draftSource=source;draftLanguage=language;el("draftLabel").textContent=source+" · review message";el("draft").value=value.slice(0,draftLimit);el("draftBox").hidden=false;el("draft").focus();}
+function draft(value,source,language="en-IN"){draftSource=source;draftLanguage=language;el("draftLabel").textContent=source+" · review message";el("draft").value=value.slice(0,draftLimit);el("draftBox").hidden=false;el("draft").focus();}
 function waveform(token) {
   const analyser=context.createAnalyser();analyser.fftSize=512;context.createMediaStreamSource(stream).connect(analyser);const levels=new Float32Array(17);let previous=0;const samples=new Float32Array(analyser.fftSize);function draw(now){if(token!==generation)return;const dt=previous?Math.min(50,now-previous):16;previous=now;analyser.getFloatTimeDomainData(samples);bars.forEach((bar,i)=>{const start=Math.floor(i*samples.length/17),end=Math.floor((i+1)*samples.length/17);let power=0;for(let j=start;j<end;j++)power+=samples[j]*samples[j];const rms=Math.sqrt(power/(end-start));const target=53*Math.min(1,Math.max(0,rms-.008)*9);levels[i]+=(target-levels[i])*(1-Math.exp(-dt/(target>levels[i]?85:230)));bar.style.transform="scaleY("+((3+levels[i])/56).toFixed(3)+")";bar.style.background="#3046c5";});frame=requestAnimationFrame(draw);}
   frame=requestAnimationFrame(draw);
@@ -129,7 +129,7 @@ el("mic").onclick = async () => {
   if (!el("draftBox").hidden) return status("Confirm or clear your current draft first.");
   if (location.hostname !== "127.0.0.1" || !window.MediaRecorder || !window.OfflineAudioContext)
     return status("Open the local server address in Chrome or Edge, or type a message.");
-  const language = el("language").value;
+
   const token = await acquire("mic");
   if (token === null || token !== generation) return;
   try {
@@ -140,14 +140,14 @@ el("mic").onclick = async () => {
     recorder = new MediaRecorder(stream);
     const chunks = [];
     recorder.ondataavailable = e => { if (token === generation) chunks.push(e.data); };
-    recorder.onstop = () => decode(chunks, language, token);
+    recorder.onstop = () => decode(chunks, token);
     recorder.onerror = () => {
       if (token === generation) {stop(); status("Recording failed. Try again or type.");}
     };
     recorder.start();
     mode = "mic";
     paint();
-    status("Listening locally. Stop after your turn (20 seconds maximum).");
+    status("Listening · Automatic language detection. Stop after your turn (20 seconds maximum).");
     timer = setTimeout(finishCapture, 20000);
   } catch {
     if (token === generation) {stop(); status("Microphone unavailable. Retry or type.");}
@@ -158,7 +158,7 @@ el("discard").onclick=()=>{el("draft").value="";el("draftBox").hidden=true;el("t
 el("confirm").onclick=()=>{const value=el("draft").value.trim();if(!value){status("Enter a message first.");return;}const item=document.createElement("article");item.className="message "+(draftSource==="Speech"?"speech":"typed");const label=document.createElement("small");label.textContent=draftSource;const p=document.createElement("p");p.textContent=value;item.append(label,p);el("empty").hidden=true;el("history").append(item);el("history").scrollTop=el("history").scrollHeight;last={value,lang:draftLanguage};el("read").disabled=false;el("discard").click();status("Message confirmed.");};
 el("read").onclick = () => {
   if (!last) return;
-  const lang = last.lang === "hinglish" ? "hi-IN" : last.lang;
+  const lang = /[\u0900-\u097f]/.test(last.value) ? "hi-IN" : "en-IN";
   const voice = window.speechSynthesis?.getVoices().find(v =>
     v.localService && v.lang.toLowerCase().replace("_","-") === lang.toLowerCase());
   if (!voice) return status("No local voice for this language. Playback unavailable.");
@@ -170,6 +170,6 @@ el("read").onclick = () => {
   window.speechSynthesis.speak(utterance);
 };
 el("size").onclick=()=>{const large=document.body.classList.toggle("large");el("size").setAttribute("aria-pressed",String(large));};
-el("language").onchange=()=>{stop();status("Speech language changed.");};
+
 el("end").onclick=()=>{if(!window.confirm("End conversation and clear all messages?"))return;stop();el("history").querySelectorAll(".message").forEach(n=>n.remove());el("empty").hidden=false;el("discard").click();last=null;el("read").disabled=true;status("Conversation ended. All messages cleared.");};
 window.addEventListener("pagehide",stop);document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();status("Devices stopped. Unfinished audio discarded.");}});paint();
