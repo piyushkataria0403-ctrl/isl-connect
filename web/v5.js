@@ -3,7 +3,7 @@ const el=id=>document.getElementById(id);
 const status=s=>{el("status").textContent=s;};
 let draftLanguage="en-IN",generation=0,stream=null,context=null,frame=0,mode="idle",draftSource="Typed",last=null;
 const bars=Array.from({length:17},()=>{const b=document.createElement("i");el("wave").append(b);return b;});
-const draftLimit = el("draft").maxLength;
+const draftLimit = el("draft").maxLength = 120000;
 
 let recorder, timer, request, retryAudio;
 function paint() {
@@ -25,7 +25,7 @@ function paint() {
   el("mic").disabled = !!retryAudio;
 }
 function release() {
-  clearTimeout(timer);
+  clearInterval(timer);
   stream?.getTracks().forEach(t => t.stop());
   stream = null;
   el("video").srcObject = null;
@@ -53,9 +53,24 @@ function processing() {
   paint();
   status("Detecting language and transcribing locally…");
 }
-async function submit(pcm, token) {
-  retryAudio = null;
-  processing();
+// Partition 16 kHz audio at quiet 120 ms windows, without dropping samples.
+function partition(pcm) {
+  const parts = [];
+  let start = 0;
+  while (pcm.length - start > 20 * 16000) {
+    let cut, best = Infinity;
+    for (let i = start + 18 * 16000; i >= start + 10 * 16000; i -= 640) {
+      let energy = 0;
+      for (let j = i - 960; j < i + 960; j++) energy += pcm[j] ** 2;
+      if (energy < best) { best = energy; cut = i; }
+    }
+    parts.push(pcm.subarray(start, cut));
+    start = cut;
+  }
+  parts.push(pcm.subarray(start));
+  return {parts, results:[]};
+}
+async function recognizePart(pcm) {
   const controller = new AbortController();
   request = controller;
   const timeout = setTimeout(()=>controller.abort(), 90000);
@@ -66,27 +81,42 @@ async function submit(pcm, token) {
     });
     if (!response.ok) throw Error();
     const result = await response.json();
-    if (token !== generation) return;
-    if (typeof result.draft !== "string" || result.draft.length > draftLimit ||
+    if (typeof result.draft !== "string" || result.draft.length > 4000 ||
         !Array.isArray(result.warnings)) throw Error();
+    return result;
+  } finally { clearTimeout(timeout); }
+}
+async function submit(job, token) {
+  retryAudio = null;
+  processing();
+  const {parts, results} = job;
+  try {
+    while (results.length < parts.length) {
+      status("Transcribing locally · " + (results.length+1) + " of " + parts.length);
+      const part = await recognizePart(parts[results.length]);
+      if (token !== generation) return;
+      results.push(part);
+    }
     stop();
-    if (!result.draft.trim()) return status("No speech detected. Try again or type.");
-    draft(result.draft, "Speech");
-    const warnings = {repetition:"Possible repetition. Check the wording.",
+    const text = results.map(r=>r.draft.trim()).filter(Boolean).join(" ");
+    if (!text) return status("No speech detected. Try again or type.");
+    draft(text, "Speech");
+    const flags = [...new Set(results.flatMap(r=>r.warnings))];
+    const warnings = {no_speech:"A section returned no speech. Check for omissions.", repetition:"Possible repetition. Check the wording.",
       uncertain:"Language uncertain. Check the wording.", check_script:"Check the language and script."};
-    status(result.warnings.map(w=>warnings[w]).filter(Boolean).join(" ") ||
+    status(flags.map(w=>warnings[w]).filter(Boolean).join(" ") ||
       "Review your draft before confirming.");
   } catch {
     if (token !== generation) return;
     request = null;
     mode = "idle";
-    retryAudio = {pcm};
+    retryAudio = job;
     paint();
     status("Transcription failed. Retry this clip or discard it to record again.");
-  } finally { clearTimeout(timeout); }
+  }
 }
 el("retry").onclick = () => {
-  if (retryAudio) submit(retryAudio.pcm, generation);
+  if (retryAudio) submit(retryAudio, generation);
 };
 el("drop").onclick = () => { stop(); status("Audio discarded."); };
 function finishCapture() {
@@ -94,7 +124,7 @@ function finishCapture() {
   processing();
   if (recorder.state === "recording") recorder.stop();
   release();
-  timer = setTimeout(()=>{stop(); status("Recording interrupted. Please retry.");}, 10000);
+  timer = setTimeout(()=>{stop(); status("Recording interrupted. Please retry.");}, 60000);
 }
 async function decode(chunks, token) {
   if (token !== generation) return;
@@ -103,12 +133,12 @@ async function decode(chunks, token) {
     const decoder = new OfflineAudioContext(1, 1, 16000);
     const audio = await decoder.decodeAudioData(await new Blob(chunks).arrayBuffer());
     if (token !== generation) return;
-    clearTimeout(timer);
+    clearInterval(timer);
     recorder = null;
-    if (!audio.length || audio.length > 480000) throw Error();
+    if (!audio.length || audio.length > 310 * 16000) throw Error();
     const pcm = Int16Array.from(audio.getChannelData(0),
       x => Math.round(32767 * Math.max(-1, Math.min(1, x))));
-    await submit(pcm, token);
+    await submit(partition(pcm), token);
   } catch {
     if (token === generation) {stop(); status("Could not read audio. Try a shorter recording.");}
   }
@@ -147,8 +177,15 @@ el("mic").onclick = async () => {
     recorder.start();
     mode = "mic";
     paint();
-    status("Listening · Automatic language detection. Stop after your turn (20 seconds maximum).");
-    timer = setTimeout(finishCapture, 20000);
+    const started = performance.now();
+    status("Listening locally. Press Stop when finished. Limit: 5 minutes.");
+    timer = setInterval(() => {
+      const left = 300 - Math.floor((performance.now() - started) / 1000);
+      if (left <= 0) return finishCapture();
+      el("micStatus").textContent = "Listening · " + Math.floor(left/60) + ":" +
+        String(left%60).padStart(2,"0") + " left";
+      if (left === 30) status("30 seconds left. Finish this turn, then start another.");
+    }, 1000);
   } catch {
     if (token === generation) {stop(); status("Microphone unavailable. Retry or type.");}
   }
