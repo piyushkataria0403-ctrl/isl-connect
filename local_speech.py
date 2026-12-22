@@ -16,7 +16,7 @@ from speech_benchmark import MAX_FRAMES, RATE, load_model
 from speech_metrics import tokens
 
 MAX_TEXT = 4000
-LANGUAGES = {"hi": "hi", "en": "en", "hinglish": None}
+LANGUAGES = {"auto": None, "hi": "hi", "en": "en", "hinglish": None}
 
 
 def inspect_text(text):
@@ -43,7 +43,15 @@ class Backend:
     def __init__(self, folders, loader=load_model):
         self.folders = folders
         self.loader = loader
-        self.model = self.folder = None
+        self.models = {}
+
+    def transcribe(self, key, samples, language):
+        if key not in self.models:
+            self.models[key] = self.loader(self.folders[key])
+        return self.models[key].transcribe(
+            samples, language=language, task="transcribe", beam_size=1,
+            temperature=0, vad_filter=True, condition_on_previous_text=False,
+        )
 
     def recognize(self, mode, samples):
         if (mode not in LANGUAGES or not isinstance(samples, np.ndarray)
@@ -51,22 +59,28 @@ class Backend:
                 or samples.dtype.kind != "f" or not np.isfinite(samples).all()
                 or np.max(np.abs(samples)) > 1):
             raise ValueError("Invalid input")
-        folder = self.folders["en" if mode == "en" else "hi"]
-        if folder != self.folder or self.model is None:
-            self.model = None
-            self.model = self.loader(folder)
-            self.folder = folder
-        segments, _ = self.model.transcribe(
-            samples.astype(np.float32, copy=False), language=LANGUAGES[mode],
-            task="transcribe", beam_size=1, temperature=0, vad_filter=True,
-            condition_on_previous_text=False,
-        )
+        samples = samples.astype(np.float32, copy=False)
+        uncertain = False
+        if mode == "auto":
+            # Small identifies the dominant language before lazy decoding.
+            segments, info = self.transcribe("en", samples, None)
+            detected = info.language
+            uncertain = detected not in ("hi", "en") or info.language_probability < 0.65
+            if detected in ("hi", "ur"):
+                # Hindi speech was sometimes classified as Urdu in the pilot.
+                segments, _ = self.transcribe("hi", samples, "hi")
+        else:
+            key = "en" if mode == "en" else "hi"
+            segments, _ = self.transcribe(key, samples, LANGUAGES[mode])
         text = ""
         for segment in segments:
             if len(text) + len(segment.text) > MAX_TEXT:
                 raise ValueError("Draft too long")
             text += segment.text
-        return inspect_text(text)
+        result = inspect_text(text)
+        if uncertain and result["draft"]:
+            result["warnings"].append("uncertain")
+        return result
 
 
 class Handler(BaseHTTPRequestHandler):
