@@ -84,13 +84,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
-                         "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; "
+                         "style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; "
                          "base-uri 'none'; form-action 'none'")
         self.end_headers()
         self.wfile.write(data)
 
     def do_GET(self):
-        pages = {"/": ("speech_check.html", "text/html; charset=utf-8"),
+        pages = {"/": ("web/v5.html", "text/html; charset=utf-8"),
+                 "/v5.css": ("web/v5.css", "text/css; charset=utf-8"),
+                 "/v5.js": ("web/v5.js", "text/javascript; charset=utf-8"),
+                 "/check": ("speech_check.html", "text/html; charset=utf-8"),
                  "/check.js": ("speech_check.js", "text/javascript; charset=utf-8")}
         if not self.allowed() or self.path not in pages:
             return self.reply(404, {})
