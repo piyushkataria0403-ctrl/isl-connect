@@ -7,6 +7,15 @@ MAX_COMPARISONS = 1_000_000
 APOSTROPHES = {"'", "’"}
 
 
+def _validate_letters(text):
+    """Restrict this benchmark to Latin and Devanagari letter names."""
+    for char in text:
+        if char.isalpha() and not unicodedata.name(char, "").startswith(
+            ("LATIN ", "DEVANAGARI ")
+        ):
+            raise ValueError("Unsupported script for word scoring")
+
+
 def tokens(text):
     """Ignore internal apostrophes; other punctuation separates words."""
     if not isinstance(text, str):
@@ -14,6 +23,9 @@ def tokens(text):
     if len(text) > MAX_CHARACTERS:
         raise ValueError("Transcript exceeds character limit")
     text = unicodedata.normalize("NFC", text.casefold())
+    if len(text) > MAX_CHARACTERS:
+        raise ValueError("Normalized transcript exceeds character limit")
+    _validate_letters(text)
     result = []
     for i, char in enumerate(text):
         if (char in APOSTROPHES and 0 < i < len(text) - 1
@@ -52,7 +64,7 @@ def edit_distance(reference, hypothesis):
 
 
 def score(reference, hypothesis):
-    """Return counts and WER fraction; reject empty references."""
+    """Score space-delimited English, Hindi and Hinglish. Require a nonempty reference."""
     ref, hyp = tokens(reference), tokens(hypothesis)
     if not ref:
         raise ValueError("Reference must contain words")
