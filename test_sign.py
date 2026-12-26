@@ -60,3 +60,40 @@ class TestScoring(unittest.TestCase):
         results = {'a':'Friend','c':'Friend'}
         self.assertEqual(evaluate(refs,['Friend'],results.get),
                          dict(known=2, correct=1, rejected_known=1, unknown=2, false_accept=1))
+
+
+class TestGraph(unittest.TestCase):
+    def test_optimized_graph_matches_direct_sum(self):
+        from slgcn import graph_mix
+        rng = np.random.default_rng(23)
+        y = rng.normal(size=(7,27,3,8,8)).astype('f')
+        a = rng.normal(size=(3,8,27,27)).astype('f')
+        expected = np.einsum('tvkcg,kgvw->twcg',y,a).reshape(7,27,64)
+        np.testing.assert_allclose(graph_mix(y,a),expected,atol=2e-5)
+
+    def test_kernel_and_stride(self):
+        from slgcn import convolution
+        rng = np.random.default_rng(45)
+        x = rng.normal(size=(15,27,4))
+        w = rng.normal(size=(8,4,9))
+        bias = rng.normal(size=8)
+        padded = np.pad(x,((4,4),(0,0),(0,0)))
+        expected = [np.einsum('tvc,oct->vo',padded[t:t+9],w)+bias for t in range(0,15,2)]
+        np.testing.assert_allclose(convolution(x,w,bias,2),expected)
+
+    def test_restriction_never_reranks(self):
+        from slgcn import pilot_decision
+        labels = ['Dog','Child']+['other']*261
+        self.assertIsNone(pilot_decision(np.r_[.001,.999,np.zeros(261)],labels))
+        self.assertIsNone(pilot_decision(np.r_[.98,.02,np.zeros(261)],labels))
+        self.assertEqual(pilot_decision(np.r_[.999,.001,np.zeros(261)],labels),'Dog')
+
+    @unittest.skipUnless((ROOT/'models/include_slgcn.zip').exists(),'local weights absent')
+    def test_graph_checkpoint(self):
+        from slgcn import GraphModel
+        model=GraphModel(ROOT/'models')
+        raw=subprocess.check_output(['node','tests/sign.mjs','--clip'],cwd=ROOT)
+        probs=model.predict(prepare(raw))
+        self.assertEqual(probs.shape,(263,))
+        self.assertAlmostEqual(float(probs.sum()),1,places=5)
+        self.assertIsNone(model.recognize(raw))

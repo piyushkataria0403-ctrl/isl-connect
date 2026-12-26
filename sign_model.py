@@ -13,10 +13,10 @@ FRAME_BYTES = 54 * 4
 MAX_BYTES = 160 * FRAME_BYTES
 
 
-def checked_zip(path, digest):
+def checked_zip(path, digest, limit=20_000_000):
     with path.open("rb") as stream:
-        raw = stream.read(20_000_001)
-    if len(raw) > 20_000_000 or hashlib.sha256(raw).hexdigest() != digest:
+        raw = stream.read(limit+1)
+    if len(raw) > limit or hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("Unexpected model archive")
     return zipfile.ZipFile(io.BytesIO(raw))
 
@@ -66,10 +66,7 @@ def decision(scores, labels):
 class SignModel:
     def __init__(self, folder):
         folder = Path(folder)
-        with checked_zip(folder / 'include_metadata.zip', METADATA) as metadata:
-            with metadata.open('Train_Test_Split/test_include.csv') as stream:
-                names = sorted({row['Word'] for row in csv.DictReader(io.TextIOWrapper(stream))})
-                self.labels = [name.split('.', 1)[-1].strip() for name in names]
+        self.labels = load_labels(folder)
         with checked_zip(folder / 'include_lstm.zip', WEIGHTS) as archive:
             data = archive.read('include/lstm/epoch=294-step=63719.ckpt')
         with zipfile.ZipFile(io.BytesIO(data)) as ckpt:
@@ -112,3 +109,10 @@ class SignModel:
     def recognize(self, raw):
         clip = prepare(raw)
         return None if clip is None else decision(self.predict(clip), self.labels)
+
+
+def load_labels(folder):
+    with checked_zip(folder / 'include_metadata.zip', METADATA) as metadata:
+        with metadata.open('Train_Test_Split/test_include.csv') as stream:
+            names = sorted({row['Word'] for row in csv.DictReader(io.TextIOWrapper(stream))})
+            return [name.split('.', 1)[-1].strip() for name in names]

@@ -14,7 +14,8 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 from speech_benchmark import MAX_FRAMES, RATE, load_model
 from speech_metrics import tokens
-from sign_model import SignModel, MAX_BYTES
+from sign_model import MAX_BYTES
+from slgcn import GraphModel
 
 MAX_TEXT = 4000
 LANGUAGES = {"auto": None, "hi": "hi", "en": "en", "hinglish": None}
@@ -198,6 +199,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--hindi", type=Path, default=Path.home() / "Downloads/Collabora-Hindi")
     parser.add_argument("--english", type=Path)
+    parser.add_argument("--experimental-signs", action="store_true",
+                        help="Enable restricted SL-GCN draft suggestions for research only")
     args = parser.parse_args()
     english = args.english
     if english is None:
@@ -208,10 +211,11 @@ def main():
         english = candidates[0]
     with LocalServer(Backend({"en": english, "hi": args.hindi})) as server:
         server.vision = vision
-        try:
-            server.sign_model = SignModel(ROOT / "models")
-        except (OSError, ValueError):
-            print("No verified sign model. Tracking and speech remain available.")
+        if vision and args.experimental_signs:
+            try:
+                server.sign_model = GraphModel(ROOT / "models")
+            except (OSError, ValueError):
+                print("No verified SL-GCN model. Tracking and speech remain available.")
         print("Open http://" + server.host + " in Chrome. Ctrl+C stops the server.", flush=True)
         try:
             server.serve_forever()

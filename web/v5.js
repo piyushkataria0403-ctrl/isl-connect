@@ -174,8 +174,8 @@ el("camera").onclick=async()=>{
         draft(label,"Sign");
         status("Experimental match. Check the sign before confirming.");
       }) : undefined);
-    if(active())status(capabilities.sign ? "Make one sign, then pause with your hands visible." :
-      "Tracking only. No verified sign model available.");
+    if(active())status(capabilities.sign ? "Experimental 11-sign mode. Pause after one sign." :
+      "Tracking only. Experimental sign suggestions are off.");
   }catch{fail()}
 };
 el("cameraStop").onclick=()=>{stop();status("Camera stopped.");el("camera").focus();};

@@ -10,6 +10,7 @@ from threading import Thread
 import numpy as np
 from local_speech import LocalServer, ROOT, verify_vision
 from sign_model import SignModel
+from slgcn import GraphModel
 
 # One tracker per clip. Never carry tracking state from one signer to the next.
 EXTRACT = """async input => {
@@ -66,9 +67,10 @@ def main():
     from playwright.sync_api import sync_playwright
     parser = argparse.ArgumentParser()
     parser.add_argument('manifest', type=Path)
+    parser.add_argument('--model',choices=['lstm','slgcn-pilot'],default='slgcn-pilot')
     args = parser.parse_args()
     verify_vision()
-    model = SignModel(ROOT/'models')
+    model = (SignModel if args.model=='lstm' else GraphModel)(ROOT/'models')
     root = args.manifest.resolve().parent
     if args.manifest.stat().st_size > 1_000_000:
         parser.error('Manifest too large')
