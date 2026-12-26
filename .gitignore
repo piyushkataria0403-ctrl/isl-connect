@@ -259,3 +259,10 @@ video_pilot_report.json
 video_full_report.json
 near_duplicate_candidates.csv
 duplicate_landmark_report.json
+
+# Local-only recognition runtime and samples
+/assets/vision_*
+/holistic.task
+/models/include_*.zip
+/ISL-sample*.json
+*.mov

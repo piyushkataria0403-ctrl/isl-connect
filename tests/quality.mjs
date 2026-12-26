@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {score,prepare,ready} from '../web/sample.mjs';
+const make=()=>Array.from({length:100},(_,i)=>({ms:i*40,points:Object.fromEntries(
+  Object.entries({arms:6,left:21,right:21,face:19}).map(([k,n])=>[k,Array.from({length:n},()=>[i/100,0])]))}));
+const f=make();
+assert.equal(score(f).value,100);
+assert(score(f).accepted);
+f[1].points.left[0]=null;
+const out=prepare(f);
+assert.deepEqual(out[1].points.left[0],[.01,0]);
+assert.equal(f[1].points.left[0],null);
+f[0].points.left[0]=null;
+assert(!ready(f[0].points));
+assert(!score(f).accepted);
+assert.equal(prepare(f)[0].points.left[0],null);
+const g=make();
+for(let i=10;i<20;i++)g[i].points.right.fill(null);
+assert.equal(prepare(g)[12].points.right[0],null);
+assert(!score(g).accepted);
+const h=make();
+h[4].points.face[0]=[.07,0];
+assert(prepare(h)[4].points.face[0][0]<.07);
+assert(!score([]).accepted);
+assert(!score(h.slice(0,30)).accepted);
+for(const x of h)x.points.arms[3]=null;
+assert(!score(h).accepted);

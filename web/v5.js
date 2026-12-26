@@ -25,9 +25,14 @@ function paint() {
   el("mic").disabled = !!retryAudio;
 }
 function release() {
+  el("hands").dispatchEvent(new Event("shutdown"));
+  el("perf").textContent="";
+  el("samples").dispatchEvent(new Event("reset"));
   clearInterval(timer);
   stream?.getTracks().forEach(t => t.stop());
   stream = null;
+  el("hands").hidden=true;
+  el("hands").width=1;
   el("video").srcObject = null;
   cancelAnimationFrame(frame);
   if (context) context.close().catch(()=>{});
@@ -144,7 +149,35 @@ async function decode(chunks, token) {
   }
 }
 async function acquire(kind){stop();const token=generation;mode=kind+"-pending";paint();try{const next=await navigator.mediaDevices.getUserMedia(kind==="camera"?{video:{width:{ideal:1280},height:{ideal:720}},audio:false}:{audio:true,video:false});if(token!==generation){next.getTracks().forEach(t=>t.stop());return null;}stream=next;for(const t of next.getTracks())t.addEventListener("ended",()=>{if(token===generation){if(mode==="mic")return finishCapture();stop();status("Device disconnected. Try again or type a message.");}});return token;}catch{if(token===generation){stop();status("Device unavailable or permission denied. Try again or type a message.");}return null;}}
-el("camera").onclick=async()=>{if(mode==="camera-pending"){stop();return;}const token=await acquire("camera");if(token===null||token!==generation)return;el("video").srcObject=stream;mode="camera";paint();status("Local camera preview. ISL recognition is not available yet.");};
+el("camera").onclick=async()=>{
+  if(mode==="camera-pending"){stop();return}
+  if(!el("draftBox").hidden)return status("Confirm or clear your draft first.");
+  const token=await acquire("camera");
+  if(token===null||token!==generation)return;
+  const active=()=>generation===token&&mode==="camera";
+  const fail=()=>{if(active()){stop();status("Tracking unavailable. Check local files and restart.")}};
+  el("video").srcObject=stream;
+  mode="camera";
+  paint();
+  status("Loading local tracking…");
+  try{
+    const response=await fetch("/capabilities");
+    if(!response.ok)throw Error();
+    const capabilities=await response.json();
+    if(!active())return;
+    if(!capabilities.vision)return status("Camera preview only. Local tracker unavailable.");
+    const [hands,sign]=await Promise.all([import("/hands.mjs"),import("/sign.mjs")]);
+    if(!active())return;
+    await hands.start(el("video"),el("hands"),el("cameraStatus"),active,fail,
+      capabilities.sign ? sign.listen(el("hands"),active,status,label=>{
+        stop();
+        draft(label,"Sign");
+        status("Experimental match. Check the sign before confirming.");
+      }) : undefined);
+    if(active())status(capabilities.sign ? "Make one sign, then pause with your hands visible." :
+      "Tracking only. No verified sign model available.");
+  }catch{fail()}
+};
 el("cameraStop").onclick=()=>{stop();status("Camera stopped.");el("camera").focus();};
 function draft(value,source,language="en-IN"){draftSource=source;draftLanguage=language;el("draftLabel").textContent=source+" · review message";el("draft").value=value.slice(0,draftLimit);el("draftBox").hidden=false;el("draft").focus();}
 function waveform(token) {

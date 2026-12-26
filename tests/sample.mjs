@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {extract} from '../web/sample.mjs';
+const make=(s,x)=>({poseLandmarks:[Array.from({length:17},(_,i)=>({x:x+s*(i%2),y:.4,visibility:1}))],leftHandLandmarks:[Array(21).fill({x,y:.4,visibility:0})],rightHandLandmarks:[],faceLandmarks:[]});
+const a=extract(make(.25,.25));
+assert.deepEqual(a,extract(make(.125,.5)));
+assert.equal(a.left.length,21);
+assert.deepEqual(a.left[0],[-.5,0]);
+assert.equal(a.right[0],null);
+assert.equal(extract(make(0,0)),null);
+const b=make(.25,.25);b.poseLandmarks[0][11].visibility=.2;
+assert.equal(extract(b),null);

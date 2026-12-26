@@ -15,6 +15,7 @@ model = Mock()
 model.transcribe.return_value = ([SimpleNamespace(text="लगे लगे लगे लगे")], SimpleNamespace(language="en", language_probability=.95))
 backend = Backend({"hi": "hi", "en": "en"}, lambda _: model)
 with LocalServer(backend) as server, sync_playwright() as playwright:
+    server.vision = True
     Thread(target=server.serve_forever, daemon=True).start()
     browser = playwright.chromium.launch(
         executable_path=os.getenv("CHROME_BIN"),
@@ -30,6 +31,8 @@ with LocalServer(backend) as server, sync_playwright() as playwright:
     click = page.click
     click("#camera")
     page.wait_for_selector("#cameraStop")
+    page.wait_for_selector("#hands")
+    assert page.inner_text("#cameraStatus").startswith("0 hands")
     click("#cameraStop")
     assert page.locator("#wave i").count() == 17
 

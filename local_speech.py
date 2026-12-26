@@ -14,6 +14,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 from speech_benchmark import MAX_FRAMES, RATE, load_model
 from speech_metrics import tokens
+from sign_model import SignModel, MAX_BYTES
 
 MAX_TEXT = 4000
 LANGUAGES = {"auto": None, "hi": "hi", "en": "en", "hinglish": None}
@@ -83,6 +84,20 @@ class Backend:
         return result
 
 
+VISION = {
+    "/sign.mjs": ("web/sign.mjs", "text/javascript"),
+    "/hands.mjs": ("web/hands.mjs", "text/javascript"),
+    "/sample.mjs": ("web/sample.mjs", "text/javascript"),
+    "/tracker.js": ("web/tracker.js", "text/javascript"),
+    "/holistic.task": ("holistic.task", "application/octet-stream"),
+    "/assets/vision_bundle.mjs": ("assets/vision_bundle.mjs", "text/javascript"),
+}
+for variant in ("vision_wasm_internal", "vision_wasm_module_internal"):
+    for ext, mime in ((".js", "text/javascript"), (".wasm", "application/wasm")):
+        asset = "assets/" + variant + ext
+        VISION["/" + asset] = (asset, mime)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # Requests and transcripts stay out of access logs.
@@ -97,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
+        self.send_header("Content-Security-Policy", "default-src 'none'; worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
                          "style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; "
                          "base-uri 'none'; form-action 'none'")
         self.end_headers()
@@ -109,6 +124,10 @@ class Handler(BaseHTTPRequestHandler):
                  "/v5.js": ("web/v5.js", "text/javascript; charset=utf-8"),
                  "/check": ("speech_check.html", "text/html; charset=utf-8"),
                  "/check.js": ("speech_check.js", "text/javascript; charset=utf-8")}
+        if self.allowed() and self.path == "/capabilities":
+            return self.reply(200, {"vision": self.server.vision, "sign": self.server.sign_model is not None})
+        if self.server.vision:
+            pages.update(VISION)
         if not self.allowed() or self.path not in pages:
             return self.reply(404, {})
         name, mime = pages[self.path]
@@ -120,17 +139,26 @@ class Handler(BaseHTTPRequestHandler):
                 or self.headers.get("Transfer-Encoding") is not None):
             return self.reply(403, {})
         mode = self.path.removeprefix("/speech/")
-        if self.path != "/speech/" + mode or mode not in LANGUAGES:
+        sign = self.path == "/sign"
+        if not sign and (self.path != "/speech/" + mode or mode not in LANGUAGES):
             return self.reply(404, {})
         lengths = self.headers.get_all("Content-Length", [])
         if len(lengths) != 1 or not re.fullmatch("[0-9]{1,6}", lengths[0]):
             return self.reply(400, {})
         size = int(lengths[0])
-        if size % 2 or not 0 < size <= MAX_FRAMES * 2:
+        if size % 2 or not 0 < size <= (MAX_BYTES if sign else MAX_FRAMES * 2):
             return self.reply(413, {})
         data = self.rfile.read(size)
         if len(data) != size:
             return self.reply(400, {})
+        if sign:
+            if self.server.sign_model is None:
+                return self.reply(503, {})
+            try:
+                label = self.server.sign_model.recognize(data)
+            except ValueError:
+                return self.reply(400, {})
+            return self.reply(200, {"label": label})
         samples = np.frombuffer(data, dtype="<i2").astype(np.float32) / 32768
         try:
             result = self.server.backend.recognize(mode, samples)
@@ -144,6 +172,8 @@ class LocalServer(HTTPServer):
         super().__init__(("127.0.0.1", 0), Handler)
         self.host = "127.0.0.1:" + str(self.server_port)
         self.backend = backend
+        self.vision = False
+        self.sign_model = None
 
     def get_request(self):
         connection, address = super().get_request()
@@ -151,7 +181,20 @@ class LocalServer(HTTPServer):
         return connection, address
 
 
+def verify_vision():
+    from hashlib import sha256
+    checks = {'holistic.task': 'e2dab61191e2dcd0a15f943d8e3ed1dce13c82dfa597b9dd39f562975a50c3f8', 'assets/vision_bundle.mjs': '841243fae6e875aabc14ee1578edb8ca3eb718aaa2914685dedb9ad198a5e43e', 'assets/vision_wasm_internal.js': '67b4ad679449712b3711f2979a580f893980e05e6ccec74c89149094387ed8b4', 'assets/vision_wasm_module_internal.wasm': '9551169cf8ba633aef26ce709ec4fc9084540b119706440f66ce8f967418cf1a', 'assets/vision_wasm_module_internal.js': '359a23ccd39f2f4184bc5938d5788c859eff7f0760c36dc29b5facc3522210c8', 'assets/vision_wasm_internal.wasm': '19a52123f13011bc106556d5c40f5deda922e01220ebb9acca9b2c7292bd0122'}
+    for name, digest in checks.items():
+        if sha256((ROOT / name).read_bytes()).hexdigest() != digest:
+            sys.exit("Vision file mismatch. Re-extract the original ZIP.")
+
 def main():
+    try:
+        verify_vision()
+        vision = True
+    except FileNotFoundError:
+        vision = False
+        print("Vision assets absent. Local camera preview only.")
     parser = argparse.ArgumentParser()
     parser.add_argument("--hindi", type=Path, default=Path.home() / "Downloads/Collabora-Hindi")
     parser.add_argument("--english", type=Path)
@@ -164,6 +207,11 @@ def main():
             parser.error("Specify the local Small snapshot directory with --english")
         english = candidates[0]
     with LocalServer(Backend({"en": english, "hi": args.hindi})) as server:
+        server.vision = vision
+        try:
+            server.sign_model = SignModel(ROOT / "models")
+        except (OSError, ValueError):
+            print("No verified sign model. Tracking and speech remain available.")
         print("Open http://" + server.host + " in Chrome. Ctrl+C stops the server.", flush=True)
         try:
             server.serve_forever()
