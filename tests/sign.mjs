@@ -63,3 +63,14 @@ globalThis.fetch=async (_,options)=>{
 };
 for(let i=0;i<30;i++)await feed(pose(i),4000+40*i);
 assert.deepEqual(posted,['Friend']);
+
+// A missing model should announce the fallback once and stop requesting.
+let checks=0;
+const notes=[];
+const unavailable=listen(new EventTarget(),()=>true,n=>notes.push(n),()=>assert.fail());
+globalThis.fetch=async()=>{checks++;return {ok:false,status:503}};
+for(let n=0;n<2;n++){
+  for(let i=0;i<30;i++)await unavailable(pose(i),n*2000+i*40);
+}
+assert.equal(checks,1);
+assert.match(notes.at(-1),/Tracking only/);

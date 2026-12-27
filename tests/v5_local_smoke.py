@@ -29,11 +29,23 @@ with LocalServer(backend) as server, sync_playwright() as playwright:
     page.set_default_timeout(9000)
     page.goto(origin)
     click = page.click
-    click("#camera")
+    def check_widths():
+        for width in (320, 360, 390, 768, 901, 1024, 1366):
+            page.set_viewport_size({"width": width, "height": 800})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+
+    check_widths()
+    page.locator("#camera").focus()
+    page.keyboard.press("Enter")
     page.wait_for_selector("#cameraStop")
     page.wait_for_selector("#hands")
     assert page.inner_text("#cameraStatus").startswith("0 hands")
-    click("#cameraStop")
+    assert page.locator("#cameraStop:focus").count() == 1
+    check_widths()
+    page.keyboard.press("Enter")
+    assert page.locator("#camera:focus").count() == 1
+    assert not page.is_visible("#samples")
+    assert page.evaluate("document.querySelector('#video').srcObject === null")
     assert page.locator("#wave i").count() == 17
 
     def record():
@@ -59,9 +71,14 @@ with LocalServer(backend) as server, sync_playwright() as playwright:
     page.fill("#draft", "Reviewed")
     click("#confirm")
     click("#type")
+    assert page.locator("#draft:focus").count() == 1
+    page.fill("#draft", "नमस्ते " + "x" * 500)
+    check_widths()
     page.fill("#draft", "Typed")
     click("#confirm")
     assert page.locator(".message p").all_text_contents() == ["Reviewed", "Typed"]
+    click("#size")
+    check_widths()
     pending = []
     page.route("**/speech/*", lambda route: pending.append(route))
     record()

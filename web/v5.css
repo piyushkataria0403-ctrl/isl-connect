@@ -2,3 +2,14 @@
 #wave i{height:56px;flex:0 0 5px;transform:scaleY(0.05357);transform-origin:center;will-change:transform}
 
 .preview video,#hands{transform:scaleX(-1)}#hands{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#182131;pointer-events:none}
+
+/* Keep the camera's aspect ratio from forcing the entire page wider on phones. */
+.note{color:#505e71}
+main,.workspace,.capture,.preview,#ready,.audio,.conversation{min-width:0}
+.preview{width:100%}
+@media(max-width:540px){
+  .workspace,.capture{grid-template-columns:minmax(0,1fr)}
+  .preview:has(#ready:not([hidden])){aspect-ratio:auto}
+  #ready{gap:12px;padding:16px}
+  footer p{flex-basis:100%}
+}
