@@ -7,6 +7,7 @@ Use Python 3.12, Node 22 or newer and a fresh environment outside the checkout. 
 ```powershell
 py -3.12 -m venv ..\isl-v5
 $py = (Resolve-Path ..\isl-v5\Scripts\python.exe).Path
+& $py -m pip install --upgrade --only-binary=:all: "pip>=26.3"
 & $py -m pip install --only-binary=:all: -r runtime/v5/requirements.txt
 & $py runtime/v5/check.py
 ```

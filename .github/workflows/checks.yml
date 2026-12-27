@@ -75,6 +75,7 @@ jobs:
       - name: Install V5 separately from the desktop prototype
         run: |
           python -m venv "$RUNNER_TEMP/v5"
+          "$RUNNER_TEMP/v5/bin/python" -m pip install --upgrade --only-binary=:all: "pip>=26.3"
           "$RUNNER_TEMP/v5/bin/python" -m pip install --only-binary=:all: -r runtime/v5/requirements.txt
       - name: Audit the installed V5 environment
         run: |
