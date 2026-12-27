@@ -26,7 +26,7 @@ For each user and word in benchmark_pose.py, select the lexicographically first 
 
 The benchmark uses MMPose WholeBody, because the MediaPipe files only contain hands. It approximates the eye positions and uses a 16:9 reference frame. A wrist confidence below 0.3 zeros that hand. Idle ends are trimmed before bounded resampling. These choices can introduce domain shift. The 11 labels are English name matches only. No fluent signer checked whether regional forms match the training set. Absent and Zoo are outside the model vocabulary. Six or ten negative clips across only two concepts cannot establish general unknown rejection.
 
-The implementation uses graph adjacency normalization, spatial, temporal and channel attention, and strided temporal convolutions following [OpenHands](https://github.com/AI4Bharat/OpenHands/blob/main/openhands/models/encoder/graph/decoupled_gcn.py). Optimized graph mixing and temporal convolution were checked against direct sums. Numerical parity with the full upstream PyTorch implementation is still unverified. These figures describe this exact port and input adapter only.
+The implementation uses graph adjacency normalization, spatial, temporal and channel attention, and strided temporal convolutions following [OpenHands](https://github.com/AI4Bharat/OpenHands/blob/main/openhands/models/encoder/graph/decoupled_gcn.py). Optimized graph mixing and temporal convolution were checked against direct sums. On 11 prepared real clips and six synthetic inputs, both ports matched the top class of their respective reference layers on all 17 cases. Maximum absolute probability differences were below 0.000008 for LSTM and 0.0000011 for SL-GCN. The graph comparison uses the reference encoder and saved linear classifier. The LSTM comparison uses the upstream time-first RNN with a single clip shaped (1,T,54), so frames are parallel one-step sequences. Earlier results used a different recurrence and are superseded. This comparison covers inference on identical tensors only. These figures describe this exact port and input adapter only.
 
 ### Results
 
@@ -34,13 +34,13 @@ The implementation uses graph adjacency normalization, spatial, temporal and cha
 
 | Set | Rule | Correct | Wrong | Rejected | Outside matches |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Development | LSTM | 2 | 41 | 12 | 7/10 |
+| Development | LSTM | 2 | 43 | 10 | 3/10 |
 | Development | SL-GCN | 9 | 21 | 25 | 4/10 |
 | Development | Agreement | 0 | 0 | 55 | 0/10 |
 | Development | Restricted SL-GCN | 7 | 2 | 46 | 0/10 |
-| Held signers | LSTM | 1 | 26 | 6 | 4/6 |
+| Held signers | LSTM | 3 | 21 | 9 | 5/6 |
 | Held signers | SL-GCN | 2 | 14 | 17 | 3/6 |
 | Held signers | Agreement | 0 | 0 | 33 | 0/6 |
 | Held signers | Restricted SL-GCN | 1 | 0 | 32 | 0/6 |
 
-One known clip failed quality checks in development. One known and one outside clip failed on held signers. Before score and margin filtering, the graph model ranked the reference first on 9 development and 4 held clips. The restricted system missed 32 of 33 known signs on held signers. Leave suggestions disabled. Next, compare intermediate tensors with an upstream reference on identical inputs and validate matched sign variants before changing the model or thresholds.
+One known clip failed quality checks in development. One known and one outside clip failed on held signers. Before score and margin filtering, the graph model ranked the reference first on 9 development and 4 held clips. The restricted system missed 32 of 33 known signs on held signers. Leave suggestions disabled. Next, verify the camera-to-model landmark mapping and validate matched sign variants before changing the model or thresholds.

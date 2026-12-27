@@ -97,3 +97,52 @@ class TestGraph(unittest.TestCase):
         self.assertEqual(probs.shape,(263,))
         self.assertAlmostEqual(float(probs.sum()),1,places=5)
         self.assertIsNone(model.recognize(raw))
+
+
+class ModelGuards(unittest.TestCase):
+    def test_invalid_probabilities_abstain(self):
+        for a, b in [(1.1, -.1), (.99, .1), (.95, 0), (np.inf, 0)]:
+            self.assertIsNone(decision(np.r_[a, b, np.zeros(261)], range(263)))
+
+    def test_single_step_matches_time_first_reference(self):
+        # At sequence length one, the previous cell and hidden states are zero.
+        inputs = np.eye(4, dtype=np.float32)
+        weights = (inputs, np.ones((4, 1)), np.zeros(4))
+        frames = np.array([[0., 3., 1., 0.], [0., 1., -1., 0.]])
+        value = .5 * np.tanh(.5 * np.tanh(1.))
+        np.testing.assert_allclose(SignModel.single_step(frames, weights), [[value], [-value]])
+
+    def test_sign_endpoint_without_weights(self):
+        from unittest.mock import Mock
+        with LocalServer(None) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                def post(data, expected, duplicate_type=False):
+                    with_connection = http.client.HTTPConnection(server.host, timeout=3)
+                    try:
+                        with_connection.putrequest("POST", "/sign")
+                        with_connection.putheader("Origin", "http://" + server.host)
+                        with_connection.putheader("Content-Length", str(len(data)))
+                        with_connection.putheader("Content-Type", "application/octet-stream")
+                        if duplicate_type:
+                            with_connection.putheader("Content-Type", "text/plain")
+                        with_connection.endheaders(data)
+                        self.assertEqual(with_connection.getresponse().status, expected)
+                    finally:
+                        with_connection.close()
+
+                clip = bytes(2160)
+                post(clip, 503)
+                server.sign_model = Mock()
+                server.sign_model.recognize.return_value = None
+                post(clip, 403, duplicate_type=True)
+                post(clip[:-2], 400)
+                post(clip + b'xx', 400)
+                post(bytes(MAX_BYTES + 2), 413)
+                server.sign_model.recognize.assert_not_called()
+                post(clip, 200)
+                server.sign_model.recognize.assert_called_once_with(clip)
+            finally:
+                server.shutdown()
+                thread.join()

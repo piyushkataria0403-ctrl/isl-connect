@@ -8,12 +8,12 @@ function select(points, indices) {
   return chosen.flatMap(p => [p.x,p.y]);
 }
 export function frame(result) {
-  const pose = select(result.poseLandmarks[0], body);
+  const pose = select(result?.poseLandmarks?.[0], body);
   if (!pose) return null;
   const width = Math.hypot(pose[6]-pose[8],pose[7]-pose[9]);
   if (width<.045 || width>1) return null;
   const hands = [result.leftHandLandmarks,result.rightHandLandmarks].map(group =>
-    select(group[0]?.map(({x,y})=>({x,y})), fingers));
+    select(group?.[0]?.map(p=>p && ({x:p.x,y:p.y})), fingers));
   if (!hands.some(Boolean)) return null;
   const xy = [...pose,...hands.flatMap(h => h || Array(20).fill(0))];
   const relative = hands.map(h => h?.map((v,i) =>
@@ -33,10 +33,17 @@ export class Segment {
   constructor(){ this.reset(); }
   reset(){ this.frames=[]; this.streak=0; this.active=false; this.lastMotion=0; }
   push(result,ms){
+    if(!Number.isFinite(ms)){this.reset();return}
     const next=frame(result);
     const previous=this.frames.at(-1);
     if(previous && (ms<=previous.ms || ms-previous.ms>230)) this.reset();
-    if(!next) return;
+    // Require consecutive observations to start. Missing frames cannot
+    // count towards the visible pause that ends a sign.
+    if(!next){
+      this.streak=0;
+      if(this.active) this.lastMotion=ms;
+      return;
+    }
     if(this.frames.length && moving(next,previous)){
       this.streak++;
       this.lastMotion=ms;
@@ -44,7 +51,7 @@ export class Segment {
     } else this.streak=0;
     this.frames.push({...next,ms});
     if(!this.active){
-      while(this.frames[0].ms<ms-300) this.frames.shift();
+      while(this.frames.length>160 || this.frames[0].ms<ms-300) this.frames.shift();
     } else if(this.frames.length>160 || ms-this.frames[0].ms>5500){
       this.reset();
       return 'long';
@@ -60,11 +67,11 @@ export class Segment {
 export function listen(canvas,active,status,review){
   const segment=new Segment();
   let pending=false, disabled=false, request;
-  canvas.addEventListener('shutdown',()=>{request?.abort();segment.reset()},{once:true});
-  const available=()=>active() && document.getElementById('draftBox').hidden &&
+  canvas.addEventListener('shutdown',()=>{disabled=true;request?.abort();segment.reset()},{once:true});
+  const available=()=>!disabled && active() && document.getElementById('draftBox').hidden &&
     !document.getElementById('captureSample').hidden;
   return async (result,ms)=>{
-    if(disabled || pending || !available()){segment.reset();return}
+    if(pending || !available()){segment.reset();return}
     const clip=segment.push(result,ms);
     if(!clip) return;
     if(clip==='long') return status('Try one shorter sign and pause.');
@@ -73,10 +80,14 @@ export function listen(canvas,active,status,review){
     request=new AbortController();
     const timer=setTimeout(()=>request.abort(),5000);
     try {
-      const response=await fetch('/sign',{method:'POST',body:clip,
+      const response=await fetch('/sign',{method:'POST',body:clip,mode:'same-origin',redirect:'error',
         headers:{'Content-Type':'application/octet-stream'},signal:request.signal});
       if(!response.ok) {
-        if(response.status===503) disabled=true;
+        if(response.status===503){
+          if(available()) status('Sign model unavailable. Tracking only.');
+          disabled=true;
+          return;
+        }
         throw Error();
       }
       const {label}=await response.json();
@@ -84,7 +95,7 @@ export function listen(canvas,active,status,review){
       if(typeof label==='string' && label.trim() && label.length<=100) review(label);
       else status('Sign unclear. Try again and pause with your hands visible.');
     } catch {
-      if(available()) status(disabled?'Sign model unavailable. Tracking only.':'Could not check sign. Try again.');
+      if(available()) status('Could not check sign. Try again.');
     } finally {clearTimeout(timer);pending=false}
   };
 }

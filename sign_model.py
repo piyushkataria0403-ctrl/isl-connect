@@ -56,6 +56,8 @@ def sigmoid(x):
 def decision(scores, labels):
     if scores.shape != (263,) or not np.isfinite(scores).all():
         return None
+    if scores.min() < 0 or scores.max() > 1 or not np.isclose(scores.sum(), 1, atol=1e-5):
+        return None
     first, second = scores.argsort()[-2:][::-1]
     # Experimental abstention thresholds pending held-out calibration.
     if scores[first] < .85 or scores[first] - scores[second] < .75:
@@ -85,22 +87,18 @@ class SignModel:
             cursor = end
 
     @staticmethod
-    def recurrent(x, weights):
-        inputs, recurrent, bias = weights
-        h = cell = np.zeros(128, np.float32)
-        states = []
-        for row in x @ inputs.T + bias:
-            i, forget, g, o = (row + recurrent @ h).reshape(4, 128)
-            cell = sigmoid(forget) * cell + sigmoid(i) * np.tanh(g)
-            h = sigmoid(o) * np.tanh(cell)
-            states.append(h)
-        return states
+    def single_step(x, weights):
+        # OpenHands RNNClassifier passes (1,T,F) into a time-first LSTM.
+        # At batch size one, every frame is a separate one-step sequence.
+        # Reproduce upstream inference without mixing independent clips.
+        inputs, _, bias = weights
+        i, _, g, o = np.split(x @ inputs.T + bias, 4, axis=1)
+        return sigmoid(o) * np.tanh(sigmoid(i) * np.tanh(g))
 
     def predict(self, x):
         for i in range(0, 8, 2):
-            forward = self.recurrent(x, self.layers[i])
-            reverse = self.recurrent(x[::-1], self.layers[i+1])
-            x = np.concatenate((forward, reverse[::-1]), axis=1)
+            x = np.concatenate([self.single_step(x, layer)
+                                for layer in self.layers[i:i+2]], axis=1)
         last = x[-1]
         context = softmax(x @ self.query.reshape(256, 256).T @ last) @ x
         pooled = np.tanh(self.pool.reshape(256, 512) @ np.r_[context, last])
