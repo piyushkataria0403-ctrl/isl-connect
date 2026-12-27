@@ -1,5 +1,7 @@
 # ISL Connect
 
+Created and maintained by [Piyush Kataria](https://github.com/piyushkataria0403-ctrl).
+
 An early-stage open-source accessibility project exploring two-way communication between Indian Sign Language (ISL) and spoken language.
 
 ## Current prototype
