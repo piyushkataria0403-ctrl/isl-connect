@@ -1,5 +1,7 @@
 # ISL Connect
 
+For the browser-based development build, follow [V5 setup and checks](runtime/v5/README.md). The instructions below are for the original desktop prototype.
+
 An early-stage open-source accessibility project exploring two-way communication between Indian Sign Language (ISL) and spoken language.
 
 ## Current prototype

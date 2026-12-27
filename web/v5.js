@@ -159,6 +159,7 @@ el("camera").onclick=async()=>{
   el("video").srcObject=stream;
   mode="camera";
   paint();
+  el("cameraStop").focus();
   status("Loading local tracking…");
   try{
     const response=await fetch("/capabilities");

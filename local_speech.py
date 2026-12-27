@@ -14,7 +14,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 from speech_benchmark import MAX_FRAMES, RATE, load_model
 from speech_metrics import tokens
-from sign_model import MAX_BYTES
+from sign_model import FRAME_BYTES, MAX_BYTES
 from slgcn import GraphModel
 
 MAX_TEXT = 4000
@@ -136,7 +136,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (not self.allowed() or self.headers.get_all("Origin") != ["http://" + self.server.host]
-                or self.headers.get("Content-Type") != "application/octet-stream"
+                or self.headers.get_all("Content-Type") != ["application/octet-stream"]
                 or self.headers.get("Transfer-Encoding") is not None):
             return self.reply(403, {})
         mode = self.path.removeprefix("/speech/")
@@ -149,6 +149,8 @@ class Handler(BaseHTTPRequestHandler):
         size = int(lengths[0])
         if size % 2 or not 0 < size <= (MAX_BYTES if sign else MAX_FRAMES * 2):
             return self.reply(413, {})
+        if sign and (size < 10 * FRAME_BYTES or size % FRAME_BYTES):
+            return self.reply(400, {})
         data = self.rfile.read(size)
         if len(data) != size:
             return self.reply(400, {})

@@ -61,3 +61,26 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y portaudio19-dev
           pip-audit -r requirements.txt
+
+  v5-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065b
+        with:
+          python-version: '3.12'
+      - name: Install V5 separately from the desktop prototype
+        run: |
+          python -m venv "$RUNNER_TEMP/v5"
+          "$RUNNER_TEMP/v5/bin/python" -m pip install --upgrade --only-binary=:all: "pip>=26.3"
+          "$RUNNER_TEMP/v5/bin/python" -m pip install --only-binary=:all: -r runtime/v5/requirements.txt
+      - name: Audit the installed V5 environment
+        run: |
+          python -m pip install pip-audit
+          site=$("$RUNNER_TEMP/v5/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          python -m pip_audit --strict --path "$site"
+      - name: Check isolation, imports, speech and sign handling
+        run: '"$RUNNER_TEMP/v5/bin/python" runtime/v5/check.py'
